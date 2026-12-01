@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNP 頻度分布シミュレーター</title>
+<style>
+/* Hallmark · macrostructure: Component Playground · tone: technical · anchor hue: 250
+ * pre-emit critique: P4 H4 E4 S5 R5 V4
+ */
+:root{
+  --color-paper: oklch(98% 0.004 250);
+  --color-paper-2: oklch(95.5% 0.006 250);
+  --color-paper-3: oklch(92% 0.008 250);
+  --color-ink: oklch(21% 0.02 250);
+  --color-ink-2: oklch(38% 0.018 250);
+  --color-mute: oklch(50% 0.014 250);
+  --color-rule: oklch(87% 0.008 250);
+  --color-accent: oklch(44% 0.13 252);
+  --color-accent-soft: oklch(93% 0.03 252);
+  --color-dot: oklch(49% 0.17 27);
+  --color-som: oklch(52% 0.13 160);
+  --color-ghost: oklch(78% 0.01 250);
+  --color-grid: oklch(93% 0.005 250);
+  --color-diag: oklch(80% 0.006 250);
+  --color-focus: oklch(55% 0.17 252);
+  --font-body: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 12px; --text-sm: 13.5px; --text-md: 15px; --text-lg: 18px; --text-xl: 23px;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 32px;
+  --radius: 6px;
+  --ease-out: cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-md);line-height:1.65;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+header.top{padding:var(--space-md) var(--space-lg);border-bottom:1px solid var(--color-rule);display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-lg)}
+header.top h1{font-size:var(--text-lg);margin:0;font-weight:700;letter-spacing:.01em}
+header.top p{margin:0;color:var(--color-mute);font-size:var(--text-sm)}
+
+.app{display:grid;grid-template-columns:290px minmax(0,1fr) 360px;min-height:calc(100vh - 60px)}
+/* list */
+nav.list{border-right:1px solid var(--color-rule);background:var(--color-paper-2);display:flex;flex-direction:column;min-width:0;max-height:calc(100vh - 60px);position:sticky;top:0}
+.search{padding:var(--space-sm);border-bottom:1px solid var(--color-rule)}
+.search input{width:100%;padding:7px 10px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper)}
+.search .count{font-size:var(--text-xs);color:var(--color-mute);margin-top:6px}
+.groups{overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding:var(--space-xs) 0 var(--space-lg)}
+.groups h2{font-size:var(--text-xs);color:var(--color-mute);font-weight:600;margin:var(--space-sm) var(--space-md) var(--space-2xs);letter-spacing:.04em}
+.groups button{display:flex;gap:var(--space-xs);width:100%;text-align:left;border:0;background:none;padding:6px var(--space-md);font-size:var(--text-sm);line-height:1.45;cursor:pointer;border-left:3px solid transparent}
+.groups button .no{font-family:var(--font-num);color:var(--color-mute);font-size:var(--text-xs);min-width:2.2em;padding-top:1px}
+.groups button:hover{background:var(--color-paper-3)}
+.groups button[aria-pressed="true"]{background:var(--color-accent-soft);border-left-color:var(--color-accent);color:var(--color-accent);font-weight:600}
+.groups button[aria-pressed="true"] .no{color:var(--color-accent)}
+.mobile-pick{display:none}
+
+/* plot */
+main.plot{padding:var(--space-lg);min-width:0;display:flex;flex-direction:column;gap:var(--space-md)}
+.plot-head h2{margin:0;font-size:var(--text-xl);line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.plot-head .cat{font-size:var(--text-sm);color:var(--color-mute);margin-bottom:2px}
+.canvas-wrap{position:relative;width:100%;max-width:640px;aspect-ratio:1/1}
+canvas{width:100%;height:100%;display:block}
+.toggles{display:flex;flex-wrap:wrap;gap:var(--space-xs) var(--space-md);font-size:var(--text-sm);color:var(--color-ink-2)}
+.toggles label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.toggles input{accent-color:var(--color-accent)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--space-2xs) var(--space-md);font-size:var(--text-xs);color:var(--color-mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend .o{border:1.5px solid var(--color-ink);background:none;width:10px;height:10px}
+.legend .r{background:var(--color-dot)}
+.legend .g{background:var(--color-ghost)}
+.legend .s{background:var(--color-som)}
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius);overflow:hidden;max-width:640px}
+.read div{background:var(--color-paper);padding:var(--space-xs) var(--space-sm)}
+.read b{display:block;font-family:var(--font-num);font-size:var(--text-lg);font-weight:600;font-variant-numeric:tabular-nums}
+.read span{display:block;font-size:var(--text-xs);color:var(--color-mute);line-height:1.4}
+.read em{font-style:normal;font-size:var(--text-xs);color:var(--color-mute);font-family:var(--font-num)}
+.read b.up{color:var(--color-dot)}
+.actions{display:flex;gap:var(--space-xs);flex-wrap:wrap}
+.btn{border:1px solid var(--color-rule);background:var(--color-paper);border-radius:var(--radius);padding:6px 14px;font-size:var(--text-sm);cursor:pointer;white-space:nowrap;transition:background .15s var(--ease-out)}
+.btn:hover{background:var(--color-paper-3)}
+.btn:active{transform:translateY(1px)}
+
+/* side panel */
+aside.panel{border-left:1px solid var(--color-rule);padding:var(--space-lg);min-width:0;display:flex;flex-direction:column;gap:var(--space-lg)}
+.panel h3{font-size:var(--text-sm);margin:0 0 var(--space-xs);color:var(--color-ink-2);font-weight:700}
+.param{margin-bottom:var(--space-sm)}
+.param .row{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-xs);font-size:var(--text-sm)}
+.param .val{font-family:var(--font-num);font-variant-numeric:tabular-nums;color:var(--color-accent);font-weight:600;white-space:nowrap}
+.param input[type=range]{width:100%;accent-color:var(--color-accent);margin:4px 0 0}
+.param .help{font-size:var(--text-xs);color:var(--color-mute);line-height:1.5}
+.param select{width:100%;padding:6px 8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper);font-size:var(--text-sm);margin-top:4px}
+details.ng{font-size:var(--text-xs);color:var(--color-ink-2);margin-top:4px}
+details.ng summary{cursor:pointer;color:var(--color-accent)}
+details.ng .ngrow{display:flex;gap:var(--space-xs);align-items:center;margin-top:6px;flex-wrap:wrap}
+details.ng input{width:72px;padding:3px 6px;border:1px solid var(--color-rule);border-radius:4px;background:var(--color-paper);font-family:var(--font-num)}
+.explain dl{margin:0}
+.explain dt{font-size:var(--text-xs);color:var(--color-mute);font-weight:600;margin-top:var(--space-sm)}
+.explain dt:first-child{margin-top:0}
+.explain dd{margin:2px 0 0;font-size:var(--text-sm);line-height:1.7}
+.note{font-size:var(--text-xs);color:var(--color-mute);line-height:1.6;border-top:1px solid var(--color-rule);padding-top:var(--space-sm)}
+
+@media (max-width:1180px){
+  .app{grid-template-columns:260px minmax(0,1fr)}
+  aside.panel{grid-column:2;border-left:0;border-top:1px solid var(--color-rule)}
+}
+@media (max-width:760px){
+  header.top{padding:var(--space-sm) var(--space-md)}
+  .app{grid-template-columns:minmax(0,1fr)}
+  nav.list{display:none}
+  .mobile-pick{display:block;padding:var(--space-sm) var(--space-md) 0}
+  .mobile-pick select{width:100%;padding:8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper);font-size:var(--text-md)}
+  main.plot{padding:var(--space-md)}
+  aside.panel{grid-column:1;padding:var(--space-md)}
+  .read{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plot-head h2{font-size:var(--text-lg)}
+  .app{display:flex;flex-direction:column;gap:var(--space-md);padding:var(--space-md) 0 var(--space-lg)}
+  main.plot,aside.panel{display:contents}
+  .app>main>*,.app>aside>*{margin:0 var(--space-md)}
+  .plot-head{order:1}.canvas-wrap{order:2}.legend{order:3}.sp{order:4}.toggles{order:5}.read{order:6}.actions{order:7}.explain{order:8}.gp{order:9}.note{order:10}
+  .actions .btn{flex:1 1 40%}
+  .canvas-wrap{width:auto;align-self:stretch}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>SNP 頻度分布シミュレーター</h1>
+  <p>腫瘍と正常のペア検査で、状況ごとに VAF(Normal) × VAF(Tumor) の散布図がどう変わるかを模擬します。</p>
+</header>
+<div class="mobile-pick"><label for="msel" class="sr">状況を選ぶ</label><select id="msel"></select></div>
+<div class="app">
+  <nav class="list" aria-label="状況の一覧">
+    <div class="search"><input id="q" type="search" placeholder="状況を絞り込む（例：移植、LOH）" aria-label="状況を絞り込む"><div class="count" id="count"></div></div>
+    <div class="groups" id="groups"></div>
+  </nav>
+  <main class="plot">
+    <div class="plot-head"><div class="cat" id="cat"></div><h2 id="title"></h2></div>
+    <div class="canvas-wrap"><canvas id="cv" role="img" aria-label="SNP 頻度分布の散布図"></canvas></div>
+    <div class="legend"><span><i class="r"></i>SNP（模擬の読み取り）</span><span><i class="o"></i>理論上の塊の中心</span><span id="lgG" hidden><i class="g"></i>混入なしの場合</span><span id="lgS" hidden><i class="s"></i>体細胞変異</span></div>
+    <div class="toggles">
+      <label><input type="checkbox" id="tCen" checked>塊の中心を表示</label>
+      <label><input type="checkbox" id="tGhost">混入なしを重ねる</label>
+      <label><input type="checkbox" id="tSom">体細胞変異を色分け</label>
+    </div>
+    <div class="read" id="read" aria-live="polite"></div>
+    <div class="actions"><button class="btn" id="bSeed">別の乱数で描く</button><button class="btn" id="bReset">この状況の初期値に戻す</button><button class="btn" id="bPng">画像を保存</button></div>
+  </main>
+  <aside class="panel">
+    <section class="sp"><h3>この状況の設定</h3><div id="sparams"></div></section>
+    <section class="explain" id="explain"></section>
+    <section class="gp"><h3>共通の設定</h3><div id="gparams"></div></section>
+    <p class="note">模擬データです。各 SNP の集団頻度は 0.1〜0.9 の一様分布、読み取りは二項分布（シーケンスエラー 0.2%）で作っています。混入量と含有率は細胞の割合です（混入した細胞はコピー数 2 として計算）。実際の検査の SNP の選び方、表示の仕様、検出の下限は検査ごとに違います（GenMineTOP の仕様は未確認）。</p>
+  </aside>
+</div>
+
+<script>
+"use strict";
+/* ---------- 乱数 ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mkRng(seed){
+  const u=mulberry32(seed>>>0);let spare=null;
+  const norm=()=>{if(spare!==null){const s=spare;spare=null;return s}let a,b,s;do{a=u()*2-1;b=u()*2-1;s=a*a+b*b}while(s>=1||s===0);const m=Math.sqrt(-2*Math.log(s)/s);spare=b*m;return a*m};
+  const gamma=k=>{if(k<1){return gamma(k+1)*Math.pow(u(),1/k)}const d=k-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=norm();v=1+c*x}while(v<=0);v=v*v*v;const w=u();if(w<1-0.0331*x*x*x*x)return d*v;if(Math.log(w)<0.5*x*x+d*(1-v+Math.log(v)))return d*v}};
+  const beta=(a,b)=>{const x=gamma(a),y=gamma(b);return x/(x+y)};
+  const pois=l=>{if(l<30){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=u()}while(p>L);return k-1}return Math.max(0,Math.round(l+Math.sqrt(l)*norm()))};
+  const binom=(n,p)=>{let k=0;for(let i=0;i<n;i++)if(u()<p)k++;return k};
+  return {u,norm,beta,pois,binom};
+}
+
+/* ---------- 遺伝型 ---------- */
+let G=null, GKEY="";
+function genGenotypes(n,seed){
+  const r=mkRng(seed*2654435761+17);
+  const F=()=>new Float32Array(n), U8=()=>new Uint8Array(n);
+  const g={n,p:F(),a1:U8(),a2:U8(),pat:F(),fa:F(),sib:F(),child:F(),oth1:F(),oth2:F(),dnr:F(),pool:F(),cell:F(),
+    u1:F(),k1:U8(),u2:F(),k2:U8(),u3:F(),k3:U8()};
+  for(let i=0;i<n;i++){
+    const p=0.1+0.8*r.u();g.p[i]=p;const A=()=>r.u()<p?1:0;
+    const f=[A(),A()],m=[A(),A()];
+    const a1=f[r.u()<.5?0:1],a2=m[r.u()<.5?0:1];
+    g.a1[i]=a1;g.a2[i]=a2;g.pat[i]=a1+a2;g.fa[i]=f[0]+f[1];
+    g.sib[i]=f[r.u()<.5?0:1]+m[r.u()<.5?0:1];
+    g.child[i]=(r.u()<.5?a1:a2)+A();
+    g.oth1[i]=A()+A();g.oth2[i]=A()+A();g.dnr[i]=A()+A();
+    let s=0;for(let j=0;j<60;j++)s+=A();g.pool[i]=s/30;
+    const c1=A(),c2=A();g.cell[i]=r.u()<0.6?2*(r.u()<.5?c1:c2):c1+c2;
+    g.u1[i]=r.u();g.k1[i]=r.u()<.5?1:0;g.u2[i]=r.u();g.k2[i]=r.u()<.5?1:0;g.u3[i]=r.u();g.k3[i]=r.u()<.5?1:0;
+  }
+  return g;
+}
+
+/* ---------- 細胞と検体 ---------- */
+let TWO=null;
+function germ(alt,w){return {w,alt,tot:TWO}}
+/* evs: [[type, frac], ...] を u の小さい順に割り当てる */
+function cells(evs,set){
+  const n=G.n,u=G["u"+set],k=G["k"+set],alt=new Float32Array(n),tot=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    let t="none",acc=0;for(const [ty,f] of evs){acc+=f;if(u[i]<acc){t=ty;break}}
+    const a=G.a1[i],b=G.a2[i],keep=k[i]?b:a,oth=k[i]?a:b;
+    let A=a+b,T=2;
+    switch(t){
+      case"cnloh":A=2*keep;break;
+      case"del":A=keep;T=1;break;
+      case"gain":A=a+b+keep;T=3;break;
+      case"amp":A=a+b+4*keep;T=6;break;
+      case"w22":A=2*(a+b);T=4;break;
+      case"w31":A=3*keep+oth;T=4;break;
+      case"w40":A=4*keep;T=4;break;
+    }
+    alt[i]=A;tot[i]=T;
+  }
+  return {alt,tot};
+}
+/* 腫瘍検体：混入 cont（[{alt,w}]）を除いた残りを、含有率 pur で腫瘍細胞と本人の正常細胞に分ける */
+function tumorSample(pur,tcs,cont=[]){
+  const cs=cont.reduce((s,c)=>s+c.w,0),rest=Math.max(0,1-cs);
+  const comps=[germ(G.pat,rest*(1-pur))];
+  for(const t of tcs)comps.push({w:rest*pur*t.f,alt:t.c.alt,tot:t.c.tot});
+  for(const c of cont)comps.push(germ(c.alt,c.w));
+  return comps;
+}
+function normalSample(cont=[],tumorFrac=0,tc=null,self=null){
+  const cs=cont.reduce((s,c)=>s+c.w,0)+tumorFrac,rest=Math.max(0,1-cs);
+  const comps=[self?{w:rest,alt:self.alt,tot:self.tot}:germ(G.pat,rest)];
+  if(tumorFrac>0)comps.push({w:tumorFrac,alt:tc.alt,tot:tc.tot});
+  for(const c of cont)comps.push(germ(c.alt,c.w));
+  return comps;
+}
+function vafOf(comps){
+  const n=G.n,v=new Float32Array(n);
+  for(let i=0;i<n;i++){let a=0,t=0;for(const c of comps){if(c.w<=0)continue;a+=c.w*c.alt[i];t+=c.w*c.tot[i]}v[i]=t>0?a/t:0}
+  return v;
+}
+
+/* ---------- 設定項目 ---------- */
+const PDEF={
+  pur:{label:"腫瘍含有率",min:0,max:100,step:1,unit:"%",help:"腫瘍検体のうち、本人の細胞に占める腫瘍細胞の割合。"},
+  depth:{label:"平均深度",min:10,max:1000,step:10,unit:"×"},
+  n:{label:"SNP の数",min:500,max:5000,step:100,unit:"か所"},
+  loh:{label:"腫瘍のコピー数中立 LOH",min:0,max:60,step:1,unit:"%",help:"腫瘍で LOH になっている SNP の割合。"},
+  c:{label:"混入量",min:0,max:100,step:0.5,unit:"%"},
+  c2:{label:"正常検体への混入量",min:0,max:100,step:0.5,unit:"%"},
+  ev:{label:"変化のある SNP の割合",min:0,max:60,step:1,unit:"%"},
+  sub:{label:"サブクローンに属する腫瘍細胞の割合",min:0,max:100,step:1,unit:"%"},
+  m:{label:"異常を持つ血液細胞の割合",min:0,max:100,step:1,unit:"%"},
+  tmbn:{label:"図に載る体細胞変異の数",min:0,max:1500,step:10,unit:"個"},
+  d:{label:"正常検体のうちドナー由来の割合",min:0,max:100,step:1,unit:"%"},
+  inf:{label:"腫瘍に浸潤したドナー由来の細胞",min:0,max:60,step:1,unit:"%"},
+  h:{label:"ヒト以外の DNA の割合",min:0,max:95,step:1,unit:"%"},
+  od:{label:"DNA 損傷の強さ",min:0,max:100,step:1,unit:""},
+  as:{label:"増幅の偏りの強さ",min:0,max:100,step:1,unit:""},
+  rb:{label:"参照アレルへの偏り",min:0,max:30,step:1,unit:"%"},
+  ng:{label:"腫瘍 DNA の投入量",min:0.2,max:30,step:0.1,unit:"ng",help:"1 ng ≒ 300 ゲノムコピー、うち 3 割が読み取れる前提です。"},
+  who:{label:"別人のものになった検体",type:"select",opts:[["T","腫瘍検体が別人"],["N","正常検体が別人"]]},
+  donor:{label:"ドナー",type:"select",opts:[["unrel","血縁のないドナー"],["sib","HLA 一致のきょうだい"]]},
+};
+const GLOBAL=["pur","depth","n"];
+const BASEDEF={pur:60,depth:250,n:2500,loh:0,c:20,c2:10,ev:25,sub:40,m:30,tmbn:300,d:60,inf:10,h:60,od:60,as:60,rb:12,ng:2,who:"T",donor:"unrel"};
+
+/* ---------- 状況 ---------- */
+const bg=P=>cells([["cnloh",P.loh/100]],1);
+const pc=x=>x/100;
+const CATS=[
+  ["bio","混入なし・腫瘍の変化"],
+  ["oth","他人の DNA の混入"],
+  ["rel","親族・本人の細胞の混入"],
+  ["swap","取り違え"],
+  ["tx","移植・輸血"],
+  ["qc","検査の質"],
+];
+const S=[
+/* --- 混入なし・腫瘍の変化 --- */
+{id:"base",cat:"bio",name:"混入なし（基準）",params:[],def:{},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample()}),
+ shape:"(0,0)・(0.5,0.5)・(1,1) の 3 つの塊が、対角線の上に並びます。",
+ tell:"ほかの状況と比べるときの基準です。「混入なしを重ねる」で、どの状況にも薄く重ねて表示できます。",
+ cause:"—",tmb:"影響しません。"},
+{id:"lowpur",cat:"bio",name:"腫瘍含有率が低い",params:["loh"],def:{pur:15,loh:30},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample()}),
+ shape:"LOH があっても x=0.5 の塊の縦の伸びが小さく、基準とほぼ同じ形になります。",
+ tell:"含有率を上げ下げすると、LOH の塊の位置が 0.5±含有率/2 に応じて動きます。混入の有無の判断には影響しません。",
+ cause:"腫瘍の少ない部位からの採取、壊死や炎症細胞の多い検体。",
+ tmb:"体細胞変異の VAF が下がり、検出の下限を下回る変異が増えるので、TMB は低めに出ます。"},
+{id:"cnloh",cat:"bio",name:"コピー数中立 LOH",params:["ev"],def:{ev:25},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:cells([["cnloh",pc(P.ev)]],1),f:1}]),N:normalSample()}),
+ shape:"x=0.5 の塊だけが縦に伸び、y=0.5±含有率/2（含有率 60% なら 0.2 と 0.8）の 2 か所に分かれます。x=0・x=1 の列は動きません。",
+ tell:"ホモの列が動かないので、腫瘍への他人の DNA の混入と区別できます。",
+ cause:"腫瘍の染色体の変化（混入ではありません）。",tmb:"影響しません。"},
+{id:"del",cat:"bio",name:"片アレルの欠失（欠失による LOH）",params:["ev"],def:{ev:25},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:cells([["del",pc(P.ev)]],1),f:1}]),N:normalSample()}),
+ shape:"x=0.5 の塊が縦に分かれますが、コピー数中立 LOH より 0.5 寄りで止まります（含有率 60% なら 0.29 と 0.71）。ホモの列は動きません。",
+ tell:"欠失した領域では腫瘍細胞の DNA が半分になり、正常細胞の DNA の比重が上がるため、同じ含有率でも分かれ方が小さくなります。",
+ cause:"腫瘍抑制遺伝子を含む領域の欠失など（混入ではありません）。",tmb:"ほとんど影響しません。"},
+{id:"gain",cat:"bio",name:"コピー数の増加（3 コピー）",params:["ev"],def:{ev:25},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:cells([["gain",pc(P.ev)]],1),f:1}]),N:normalSample()}),
+ shape:"x=0.5 の塊が上下に少しだけ分かれます（含有率 60% なら 0.38 と 0.62）。",
+ tell:"LOH より分かれ方が小さく、ホモの列は動きません。",
+ cause:"染色体の一部の増加（混入ではありません）。",tmb:"影響しません。"},
+{id:"amp",cat:"bio",name:"高度増幅（局所）",params:["ev"],def:{ev:6},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:cells([["amp",pc(P.ev)]],1),f:1}]),N:normalSample()}),
+ shape:"増幅した領域の SNP だけが 0.5 から大きく離れます（6 コピー・含有率 60% なら 0.23 と 0.77）。増幅は狭い範囲なので、点は少なめです。",
+ tell:"ホモの列は動きません。離れた点が少数なら、混入より増幅を考えます。",
+ cause:"がん遺伝子の増幅（ERBB2、MYC など）。",tmb:"影響しません。"},
+{id:"wgd",cat:"bio",name:"全ゲノム倍加後のアレル不均衡・LOH",params:["ev"],def:{ev:40},
+ build:P=>{const e=pc(P.ev);return {T:tumorSample(pc(P.pur),[{c:cells([["w31",e*0.55],["w40",e*0.45],["w22",1]],1),f:1}]),N:normalSample()}},
+ shape:"x=0.5 の列に、0.5 を挟んで 2 段ずつの塊ができます。含有率 60% なら、内側の 0.31・0.69 が 3:1 の不均衡、外側の 0.125・0.875 が 4:0 の LOH です。いちばん外側の塊は、ふつうの LOH より 0 と 1 に近づきます。",
+ tell:"腫瘍細胞の DNA 量が倍になるので、同じ含有率でも腫瘍の寄与が大きく見えます。ホモの列は動きません。",
+ cause:"全ゲノム倍加後に、片方のアレルの一部が失われた腫瘍（混入ではありません）。",tmb:"影響しません。"},
+{id:"aneu",cat:"bio",name:"高い異数性（多くのコピー数変化が混在）",params:["ev"],def:{ev:50},
+ build:P=>{const e=pc(P.ev);return {T:tumorSample(pc(P.pur),[{c:cells([["cnloh",e*.3],["del",e*.25],["gain",e*.25],["amp",e*.05],["w31",e*.15]],1),f:1}]),N:normalSample()}},
+ shape:"x=0.5 の列に高さの違う塊がいくつも並び、縦に長く伸びて見えます。",
+ tell:"x=0・x=1 の列は動かないので、腫瘍への他人の DNA の混入とは区別できます。",
+ cause:"染色体の不安定な腫瘍（混入ではありません）。",tmb:"影響しません。"},
+{id:"subloh",cat:"bio",name:"サブクローンの LOH",params:["ev","sub"],def:{ev:40,sub:40},
+ build:P=>{const e=pc(P.ev),s=pc(P.sub);
+   const clonal=cells([["cnloh",e/2]],1);
+   const subc=cells([["cnloh",e/2],["none",0],["cnloh",e/2]],1); /* 0〜e の範囲が LOH */
+   return {T:tumorSample(pc(P.pur),[{c:subc,f:s},{c:clonal,f:1-s}]),N:normalSample()}},
+ shape:"x=0.5 の列に、高さの違う 2 組の塊ができます。外側はすべての腫瘍細胞にある LOH、内側は一部の腫瘍細胞だけにある LOH です。",
+ tell:"内側の塊は「含有率 × サブクローンの割合」の LOH と同じ位置に出ます。ホモの列は動きません。",
+ cause:"腫瘍の中の不均一性（混入ではありません）。",tmb:"影響しません（サブクローンの変異は VAF が低く、取りこぼされやすくなります）。"},
+{id:"tmb",cat:"bio",name:"TMB-high（体細胞変異が多い）",params:["tmbn"],def:{tmbn:300},som:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),som:P.tmbn}),
+ shape:"x=0 の列から点が上へ伸びます。すべての腫瘍細胞にある変異は y≒含有率/2（60% なら 0.3）にまとまり、一部の腫瘍細胞だけにある変異はその下にばらけます。x=1 の列と 0.5 の塊は動きません。",
+ tell:"他人の混入との違いは x=1 の列です。混入では x=1 の列も下に伸び、x=0 の列は c/2 と c の 2 段になります。TMB-high では x=1 の列は動かず、x=0 の列は含有率/2 を上限とする 1 段の塊と、その下のばらつきになります。",
+ cause:"MSI-H、POLE 変異、喫煙・紫外線など。体細胞変異が SNP の図に載るかは検査の仕様によります（GenMineTOP では未確認）。載らない仕様なら、図は基準と同じです。",
+ tmb:"本当に TMB が高い状態です。"},
+{id:"mca",cat:"bio",name:"正常血液のモザイク染色体異常（加齢）",params:["m","ev"],def:{m:30,ev:20},
+ build:P=>{const mc=cells([["cnloh",pc(P.ev)]],3),m=pc(P.m);
+   return {T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:[germ(G.pat,1-m),{w:m,alt:mc.alt,tot:mc.tot}]}},
+ shape:"x=0.5 の塊が横に伸びます（正常検体の側だけが動きます）。ホモの行・列は動きません。",
+ tell:"正常と腫瘍の登録が逆のときと似ます。腫瘍側の LOH（縦の伸び）も残っていれば、登録が逆ではないと分かります。",
+ cause:"加齢に伴うクローン性造血、血液腫瘍の前段階。",tmb:"ほとんど影響しません。"},
+
+/* --- 他人の DNA --- */
+{id:"t_oth",cat:"oth",name:"腫瘍検体に他人の DNA",params:["c"],def:{c:20},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.oth1,w:pc(P.c)}]),N:normalSample()}),
+ shape:"x=0 と x=1 の列が縦に伸び、混入量 c のとき y=c/2・c と y=1−c/2・1−c に塊ができます。x=0.5 は上下 3 段に分かれます。",
+ tell:"x=0 の列のいちばん上の塊の高さが、混入量のおおよその値です。x=1 の列も下に伸びるのが、LOH や TMB-high との違いです。",
+ cause:"病理の切片作製での他検体の混入（フローター）、抽出やライブラリ作製での持ち込み。",
+ tmb:"他人の SNP のうち、集団データベースに少ないまれなバリアントが体細胞変異に見え、TMB が高く出ます。混入が数 % 以下なら、VAF の下限で多くは除かれます。"},
+{id:"n_oth",cat:"oth",name:"正常検体に他人の DNA",params:["c"],def:{c:20},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample([{alt:G.oth1,w:pc(P.c)}])}),
+ shape:"腫瘍への混入を横に倒した形です。y=0 と y=1 の行が横に伸びます。",
+ tell:"y=0 の行のいちばん右の塊の x が、混入量のおおよその値です。",
+ cause:"採血管や採取器具の汚染、抽出での持ち込み。",
+ tmb:"少量ならほとんど影響しません。混入が多く、正常検体の大部分が他人の DNA になると、本人の生殖細胞系列のまれなバリアントが差し引かれずに残り、別人との取り違えと同じく TMB が高く出ます。"},
+{id:"both_same",cat:"oth",name:"両方の検体に同じ他人の DNA",params:["c"],def:{c:20},ng:true,
+ build:P=>{const w=pc(P.c);return {T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.oth1,w}]),N:normalSample([{alt:G.oth1,w}])}},
+ shape:"塊は対角線の上だけに増えます（c/2、c、0.5±c/2、1−c/2、1−c）。",
+ tell:"対角線から外れないので見落としやすい状況です。ホモの塊が対角線に沿って伸びていれば疑います。",
+ cause:"同じ試薬・同じバッチの汚染。患者自身のキメラ（移植後など）でも、ドナー由来の割合が両方の検体で同じなら、同じ形になります。",
+ tmb:"他人の SNP は正常側にもあって差し引かれるので、影響は小さくなります。"},
+{id:"both_diff",cat:"oth",name:"両方の検体に別々の他人の DNA",params:["c","c2"],def:{c:20,c2:10},ng:true,
+ labels:{c:"腫瘍検体への混入量"},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.oth1,w:pc(P.c)}]),N:normalSample([{alt:G.oth2,w:pc(P.c2)}])}),
+ shape:"縦にも横にも伸び、塊が格子状に並びます。",
+ tell:"縦の伸びから腫瘍側、横の伸びから正常側の混入量を読みます。",
+ cause:"腫瘍側と正常側の混入の原因が、別々に重なったとき。",tmb:"腫瘍側の混入の分だけ高く出ます。"},
+{id:"pool",cat:"oth",name:"複数人からの微量混入",params:["c"],def:{c:6},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.pool,w:pc(P.c)}]),N:normalSample()}),
+ shape:"段に分かれず、ホモの塊が全体に少し内側（0.5 寄り）へずれてにじみます。",
+ tell:"1 人からの混入と違い、c/2 と c の 2 段に分かれません。混入の元が多いほど、各部位の混入アレルの量が集団の頻度に近づくためです（ここでは 30 人分を混ぜています）。",
+ cause:"インデックスホッピング（UDI でない場合）、PCR 産物の持ち込み、共通の試薬の汚染。",
+ tmb:"特定の 1 人の SNP が高い VAF で出ないので、影響は小さくなります。"},
+{id:"t_oth_loh",cat:"oth",name:"腫瘍検体に他人の DNA（LOH のある腫瘍）",params:["c","loh"],def:{c:20,loh:25},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.oth1,w:pc(P.c)}]),N:normalSample()}),
+ shape:"腫瘍への混入の形に加えて、x=0.5 の段が LOH でさらに上下に分かれます。",
+ tell:"LOH があっても、x=0 と x=1 の列が伸びていれば混入と判断できます。",
+ cause:"腫瘍への他人の DNA の混入と同じです。",tmb:"高く出ます。"},
+{id:"cell",cat:"oth",name:"培養細胞株の DNA",params:["c"],def:{c:15},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.cell,w:pc(P.c)}]),N:normalSample()}),
+ shape:"他人の混入と同じく縦に伸びますが、c/2 の段が薄く、c の段が濃くなります。",
+ tell:"長く培養された細胞株は LOH が多く、ホモの部位が多いためです（ここでは分かりやすくするため、ヘテロの 6 割をホモにしています）。c の段が c/2 の段より濃ければ、細胞株を疑います。",
+ cause:"同じ部屋で扱っているがん細胞株。陽性対照に使う非腫瘍の細胞株（LCL など）は LOH が少なく、ふつうの他人の混入と同じ形になります。",tmb:"腫瘍への他人の混入と同じく、高く出ます。"},
+{id:"nonhuman",cat:"oth",name:"細菌・真菌など、ヒト以外の DNA",params:["h"],def:{h:70},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),noise:{depthT:1-pc(P.h)}}),
+ shape:"塊の位置は変わりません。ヒトの読み取りが減るぶん、腫瘍側の塊が縦にぼやけます。",
+ tell:"塊の中心が動かないので、ヒトの DNA の混入とは区別できます。DNA の量に対してマッピング率が低いことで気づきます。",
+ cause:"口腔・唾液の細菌、腸の検体、汚染した試薬。",tmb:"深度が下がり、検出できる変異が減ると、TMB は低めに出ます。"},
+
+/* --- 親族・本人 --- */
+{id:"t_rel",cat:"rel",name:"腫瘍検体に親または子の DNA",params:["c"],def:{c:20},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.fa,w:pc(P.c)}]),N:normalSample()}),
+ shape:"他人の混入と同じく縦に伸びますが、x=0 の列は c/2 で止まり、高さ c の塊が出ません。",
+ tell:"親子は必ず 1 本のアレルを共有するため、本人と反対のホモになる部位がありません。x=0 の列が c/2 で止まり、高さ c の塊が出ないことで見分けます。",
+ cause:"家族の検体を同じ日に扱ったとき。",tmb:"高く出ます（無関係の他人より少なめ）。"},
+{id:"t_sib",cat:"rel",name:"腫瘍検体にきょうだいの DNA",params:["c"],def:{c:20},ng:true,
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.sib,w:pc(P.c)}]),N:normalSample()}),
+ shape:"親子の混入と似ていますが、高さ c の塊が少しだけ出ます。",
+ tell:"きょうだいは約 1/4 の部位でアレルを共有しないので、反対のホモが少し出ます。",
+ cause:"家族の検体を同じ日に扱ったとき。",tmb:"高く出ます（無関係の他人より少なめ）。"},
+{id:"n_tum",cat:"rel",name:"正常検体に腫瘍細胞",params:["c","loh"],def:{c:20,loh:25},
+ labels:{c:"正常検体に混じった腫瘍細胞"},
+ build:P=>{const tc=bg(P);return {T:tumorSample(pc(P.pur),[{c:tc,f:1}]),N:normalSample([],pc(P.c),tc)}},
+ shape:"LOH による x=0.5 の塊の縦の伸びが、斜めに傾きます。ホモの列は動きません。",
+ tell:"LOH の部位では正常側も動くためです。傾きが強いほど、正常検体の腫瘍細胞が多いと考えます。",
+ cause:"血液腫瘍の細胞が末梢血に出ている、正常組織に腫瘍が浸潤している、頭頸部がんの唾液に腫瘍細胞が混じっている。",
+ tmb:"本物の体細胞変異が正常側にも見えて差し引かれるので、TMB は低く出ます。"},
+{id:"micro",cat:"rel",name:"母子間のマイクロキメリズム",params:["c"],def:{c:0.1},max:{c:5},
+ labels:{c:"正常検体に混じった子由来の細胞"},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample([{alt:G.child,w:pc(P.c)}])}),
+ shape:"ほぼ基準どおりです。量が多いと、y=0 の行がわずかに横ににじみます。",
+ tell:"実際の量はふつう 0.1% よりずっと少なく、検出の下限より下なので問題になりません。",
+ cause:"妊娠・出産を経た人の血液に、子由来の細胞がごくわずかに残ること。",tmb:"影響しません。"},
+
+/* --- 取り違え --- */
+{id:"swap",cat:"swap",name:"別人の検体と取り違え",params:["who"],def:{who:"T"},
+ build:P=>P.who==="T"
+   ?{T:[germ(G.oth1,1)],N:normalSample(),otherT:true}
+   :{T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:[germ(G.oth1,1)]},
+ shape:"3×3 の 9 か所すべてに塊が出ます。(0,1)・(1,0)（反対のホモ）にも塊があります。",
+ tell:"反対のホモの点が全体の 1 割近く（集団頻度によって変わります）あれば、無関係の他人と考えます。数 % なら血縁者、ほぼゼロなら親子を考えます。",
+ cause:"ラベルやチューブの取り違え、バーコードの割り当て間違い、データの紐づけ間違い。",
+ tmb:"両者の SNP の違いのうち、集団データベースに少ないものがすべて変異に数えられ、TMB が大きく高く出ます。"},
+{id:"swap_par",cat:"swap",name:"親子の検体と取り違え",params:[],def:{},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:[germ(G.fa,1)]}),
+ shape:"格子状ですが、(0,1)・(1,0) の塊が出ません。",
+ tell:"親子は必ず 1 本のアレルを共有するので、反対のホモがほぼゼロになります。",
+ cause:"家族の検体を同じ日に採血・提出したときの取り違え。",tmb:"高く出ます。"},
+{id:"swap_sib",cat:"swap",name:"きょうだいの検体と取り違え",params:[],def:{},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:[germ(G.sib,1)]}),
+ shape:"格子状で、反対のホモが少しだけ出ます（無関係の他人の 4 分の 1 ほど）。",
+ tell:"9 か所に塊があるのに反対のホモが少なければ、血縁者を考えます。",
+ cause:"家族の検体の取り違え。",tmb:"高く出ます。"},
+{id:"swap_twin",cat:"swap",name:"一卵性双生児の検体と取り違え",params:[],def:{},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample()}),
+ shape:"基準と同じ形です。",
+ tell:"生まれつきの SNP が同じなので、この図では区別できません。",
+ cause:"正常検体が双子のきょうだいのものだったとき。",tmb:"影響しません。"},
+{id:"swap_both",cat:"swap",name:"2 本とも別の患者の検体",params:["loh"],def:{loh:20},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample()}),
+ shape:"基準と同じ形です（LOH があればそのとおりに出ます）。",
+ tell:"2 本が同じ別人のものなので、図は正常に見えます。別に採った検体の SNP との照合など、本人確認が必要です。",
+ cause:"患者そのものの取り違え。",tmb:"別の患者の値がそのまま出ます。"},
+{id:"reverse",cat:"swap",name:"正常と腫瘍の登録が逆",params:["loh"],def:{loh:25},
+ build:P=>{const t=tumorSample(pc(P.pur),[{c:bg(P),f:1}]);return {T:normalSample(),N:t,rev:true}},
+ shape:"LOH の伸びが、縦ではなく横に出ます。ホモの行・列は動きません。",
+ tell:"LOH のある腫瘍で、x=0.5 ではなく y=0.5 の塊が横に伸びていれば疑います。",
+ cause:"ファイル名やサンプルシートの入れ違い。",tmb:"体細胞変異が正常側にあることになり、ほとんど検出されず、TMB は非常に低く出ます。"},
+{id:"multi",cat:"swap",name:"同じ患者の別の腫瘍と取り違え",params:["loh"],def:{loh:25},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:cells([["cnloh",pc(P.loh)]],2),f:1}]),N:normalSample()}),
+ shape:"LOH の部位が変わるだけで、形はふつうの腫瘍と同じです。",
+ tell:"本人の検体なので、この図では見分けられません。病理所見や体細胞変異で確かめます。",
+ cause:"原発巣と転移巣、重複がんなど、同じ患者の複数の検体の取り違え。",tmb:"別の腫瘍の値が出ます。"},
+
+/* --- 移植・輸血 --- */
+{id:"hsct",cat:"tx",name:"移植後の血液を正常検体に（混合キメラ）",params:["d","inf","donor"],def:{d:60,inf:10,donor:"unrel"},
+ build:P=>{const dn=P.donor==="sib"?G.sib:G.dnr;
+   return {T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:dn,w:pc(P.inf)}]),N:normalSample([{alt:dn,w:pc(P.d)}])}},
+ shape:"横に大きく伸び、腫瘍に浸潤したドナー由来の細胞の分だけ縦にも少し伸びます。",
+ tell:"ドナー由来の割合が高いほど、取り違え（9 か所の格子）に近づきます。移植歴の確認が手がかりです。",
+ cause:"造血幹細胞移植後の血液を、正常検体として出したとき。",
+ tmb:"正常側がドナーの DNA に置き換わり、本人の SNP が差し引かれずに残るので、TMB が大きく高く出ます。"},
+{id:"hsct_full",cat:"tx",name:"移植後の血液を正常検体に（完全キメラ）",params:["inf"],def:{inf:10},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.dnr,w:pc(P.inf)}]),N:[germ(G.dnr,1)]}),
+ shape:"別人との取り違えと同じく、9 か所の格子になります。",
+ tell:"検体の取り違えと区別できないので、移植歴を確かめます。",
+ cause:"完全キメラになった移植後の血液を、正常検体として出したとき。",tmb:"大きく高く出ます。"},
+{id:"hsct_sib",cat:"tx",name:"きょうだいからの移植後の血液を正常検体に",params:["d","inf"],def:{d:95,inf:10},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.sib,w:pc(P.inf)}]),N:normalSample([{alt:G.sib,w:pc(P.d)}])}),
+ shape:"格子状ですが、反対のホモが少なくなります。きょうだいの検体との取り違えに似ます。",
+ tell:"血縁ドナーでは、SNP の違いが少ないぶん、図の崩れが目立ちにくくなります。",
+ cause:"HLA 一致のきょうだいからの移植後の血液を、正常検体として出したとき。",tmb:"高く出ます。"},
+{id:"buccal",cat:"tx",name:"移植後の頬粘膜・爪を正常検体に",params:["d"],def:{d:30},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample([{alt:G.dnr,w:pc(P.d)}])}),
+ shape:"血液ほどではありませんが、横に伸びます。",
+ tell:"頬粘膜（中央値で約 2 割）や爪（1 割弱）にもドナー由来の DNA が混じるという報告があります。移植後の正常検体には、移植前に保存した DNA、培養した線維芽細胞、毛包などが使われます。",
+ cause:"移植後に、血液の代わりに頬粘膜や爪を正常検体にしたとき。",tmb:"ドナー由来の割合に応じて高く出ます。"},
+{id:"tum_donor",cat:"tx",name:"移植後の腫瘍にドナー由来の白血球が浸潤",params:["c"],def:{c:15},
+ labels:{c:"腫瘍検体のうちドナー由来の細胞"},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}],[{alt:G.dnr,w:pc(P.c)}]),N:normalSample()}),
+ shape:"腫瘍への他人の DNA の混入と同じく、縦に伸びます。",
+ tell:"正常検体を線維芽細胞などで正しく選んでも、腫瘍に浸潤したドナー由来の白血球があれば、この形になります。",
+ cause:"造血幹細胞移植後に採った腫瘍組織。",tmb:"高く出ます。"},
+{id:"transf",cat:"tx",name:"輸血の直後の血液",params:["c"],def:{c:1},max:{c:10},
+ labels:{c:"正常検体に混じった輸血由来の白血球"},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample([{alt:G.oth2,w:pc(P.c)}])}),
+ shape:"ほぼ基準どおりです。量が多いと、y=0 の行がわずかに横ににじみます。",
+ tell:"ふつうは量がごくわずかで、問題になりません。重症外傷で大量輸血したあとには、白血球を除いた製剤でも検出された報告があります。",
+ cause:"大量輸血の直後（日本の血液製剤は、ほぼすべて保存前に白血球を除いています）。",tmb:"ほとんど影響しません。"},
+
+/* --- 検査の質 --- */
+{id:"lowdepth",cat:"qc",name:"深度が足りない",params:[],def:{depth:30},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample()}),
+ shape:"塊の中心は動かず、全体が丸くぼやけます。",
+ tell:"格子状の塊や列の伸びは出ません。共通の設定の深度を上げると、塊が締まります。",
+ cause:"DNA 量の不足、キャプチャ効率の低下、シーケンスの割り当て不足。",tmb:"VAF の低い変異を拾えず、低めに出ます。"},
+{id:"ffpe",cat:"qc",name:"FFPE の DNA 損傷",params:["od"],def:{od:60},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),noise:{odT:Math.pow(10,3.5-2.5*pc(P.od))}}),
+ shape:"腫瘍側（縦方向）だけ、塊が縦長にぼやけます。",
+ tell:"ホモの列も上下ににじみますが、段にはなりません。",
+ cause:"長い固定、古いブロック、DNA の断片化。",
+ tmb:"脱アミノ化による C>T の人工的な変化が変異として数えられ、TMB が高く出ることがあります。"},
+{id:"ampbias",cat:"qc",name:"増幅の偏り",params:["as"],def:{as:60},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),noise:{as:1.2*pc(P.as)}}),
+ shape:"x=0.5 の塊が大きくぼやけます。ホモの塊は小さいままです。",
+ tell:"ヘテロの塊だけが広がり、段や列の伸びは出ません。",
+ cause:"PCR やキャプチャで、片方のアレルが増えやすいこと。",tmb:"影響は小さめです。"},
+{id:"refbias",cat:"qc",name:"参照アレルへの偏り",params:["rb"],def:{rb:12},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),noise:{rb:pc(P.rb)}}),
+ shape:"x=0.5 の塊が、対角線に沿って左下（0.47 付近）へずれます。",
+ tell:"ずれは両方の検体で同じなので、対角線からは外れません。",
+ cause:"参照配列に近い読み取りほどマッピングされやすいこと（短い読み取り、多型の多い領域）。",
+ tmb:"影響は小さめです（VAF の低い変異の取りこぼしがわずかに増えます）。"},
+{id:"lowinput",cat:"qc",name:"腫瘍 DNA の量が少ない（PCR 重複）",params:["ng"],def:{ng:1},
+ build:P=>({T:tumorSample(pc(P.pur),[{c:bg(P),f:1}]),N:normalSample(),noise:{ng:P.ng}}),
+ shape:"深度が十分でも、腫瘍側の塊が縦にぼやけます。",
+ tell:"同じ分子を何度も読むため、実際に読めた分子の数でばらつきが決まります。重複率が高く、重複を除いた深度が低いことで気づきます。",
+ cause:"小さな生検、細胞の少ない検体、抽出量の不足。",tmb:"偽の変異（PCR エラー）と取りこぼしの両方が増え、どちらにも振れます。"},
+];
+S.forEach((s,i)=>s.no=i+1);
+
+/* ---------- 状態 ---------- */
+let cur=S[0], P={...BASEDEF}, seed=7;
+const opt={cen:true,ghost:false,som:false};
+
+/* ---------- 読み取りの模擬 ---------- */
+function simulate(sc,P,seed){
+  const n=P.n;
+  if(!G||GKEY!==n+"|"+seed){G=genGenotypes(n,seed);GKEY=n+"|"+seed;TWO=new Float32Array(n).fill(2)}
+  const b=sc.build(P);
+  const xt=vafOf(b.N), yt=vafOf(b.T);
+  const nz=b.noise||{};
+  const r=mkRng(seed*7919+3);
+  const E=0.002;
+  const read=(v,depth,o)=>{
+    let t=Math.min(1,Math.max(0,v));
+    if(o.rb)t=t*(1-o.rb)/(1-o.rb*t);
+    if(o.as&&t>0&&t<1){const l=Math.log(t/(1-t))+o.as*r.norm();t=1/(1+Math.exp(-l))}
+    if(o.od&&t>0&&t<1)t=r.beta(t*o.od,(1-t)*o.od);
+    if(o.ng){const M=Math.max(1,r.pois(o.ng*90));t=r.binom(M,t)/M}
+    t=t*(1-E)+(1-t)*E;            /* 読み取り段階のシーケンスエラー */
+    const d=r.pois(depth);
+    if(d<1)return NaN;            /* 読み取りがない部位は描かない */
+    return r.binom(d,t)/d;
+  };
+  const oN={rb:nz.rb,as:nz.as}, oT={rb:nz.rb,as:nz.as,od:nz.odT,ng:nz.ng};
+  const dT=P.depth*(nz.depthT??1);
+  const x=new Float32Array(n),y=new Float32Array(n);
+  for(let i=0;i<n;i++){x[i]=read(xt[i],P.depth,oN);y[i]=read(yt[i],dT,oT)}
+  /* 体細胞変異 */
+  let sx=null,sy=null;
+  if(b.som){
+    const m=b.som,rs=mkRng(seed*104729+5);sx=new Float32Array(m);sy=new Float32Array(m);
+    for(let j=0;j<m;j++){
+      const ccf=rs.u()<0.7?1:0.1+0.9*rs.u();
+      const tv=pc(P.pur)*ccf/2;
+      const d1=rs.pois(P.depth),d2=rs.pois(P.depth);
+      sx[j]=d1<1?NaN:rs.binom(d1,E)/d1;sy[j]=d2<1?NaN:rs.binom(d2,tv*(1-E)+(1-tv)*E)/d2;
+    }
+  }
+  /* 塊の中心は、参照アレルへの偏りを反映した値で示す */
+  const rbf=nz.rb?(a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]*(1-nz.rb)/(1-nz.rb*a[i]);return o}):(a=>a);
+  return {x,y,xt:rbf(xt),yt:rbf(yt),sx,sy};
+}
+function centersOf(xt,yt){
+  const m=new Map(),n=xt.length;
+  for(let i=0;i<n;i++){const k=Math.round(xt[i]*100)+","+Math.round(yt[i]*100);m.set(k,(m.get(k)||0)+1)}
+  const th=Math.max(3,n*0.004),out=[];
+  for(const [k,c] of m)if(c>=th){const [a,b]=k.split(",").map(Number);out.push([a/100,b/100])}
+  return out;
+}
+
+/* ---------- 指標 ---------- */
+function q(arr,p){if(!arr.length)return NaN;const s=Float64Array.from(arr).sort();const i=Math.min(s.length-1,Math.max(0,Math.round(p*(s.length-1))));return s[i]}
+function metrics(d){
+  const x=d.x,y=d.y,n=x.length;const c0=[],c1=[],r0=[];let opp=0;
+  const X=d.sx?[...x,...d.sx]:x, Y=d.sy?[...y,...d.sy]:y;
+  for(let i=0;i<X.length;i++){
+    if(X[i]<=0.05)c0.push(Y[i]);if(X[i]>=0.95)c1.push(Y[i]);if(Y[i]<=0.05)r0.push(X[i]);
+    if((X[i]<0.1&&Y[i]>0.9)||(X[i]>0.9&&Y[i]<0.1))opp++;
+  }
+  return {top0:q(c0,0.95),bot1:q(c1,0.05),right0:q(r0,0.95),opp:opp/X.length*100};
+}
+
+/* ---------- 描画 ---------- */
+const cv=document.getElementById("cv");
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let last=null, ghost=null, ghostKey="";
+function draw(){
+  const d=last;if(!d)return;
+  const wrap=cv.parentElement,W=wrap.clientWidth,H=W,dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle=css("--color-paper");c.fillRect(0,0,W,H);
+  const ml=W<420?40:48,mb=W<420?36:42,mt=10,mr=12;
+  const pw=W-ml-mr,ph=H-mt-mb;
+  const X=v=>ml+(v+0.02)/1.04*pw, Y=v=>mt+ph-(v+0.02)/1.04*ph;
+  /* grid */
+  c.strokeStyle=css("--color-grid");c.lineWidth=1;
+  c.font=`${W<420?10:11}px ${css("--font-num")}`;c.fillStyle=css("--color-mute");
+  for(let t=0;t<=1.0001;t+=0.25){
+    c.beginPath();c.moveTo(X(t),Y(-0.02));c.lineTo(X(t),Y(1.02));c.stroke();
+    c.beginPath();c.moveTo(X(-0.02),Y(t));c.lineTo(X(1.02),Y(t));c.stroke();
+    const s=t.toFixed(2).replace(/0$/,"");
+    c.textAlign="center";c.textBaseline="top";c.fillText(s,X(t),Y(-0.02)+5);
+    c.textAlign="right";c.textBaseline="middle";c.fillText(s,X(-0.02)-5,Y(t));
+  }
+  c.strokeStyle=css("--color-rule");c.strokeRect(X(-0.02),Y(1.02),pw,ph);
+  c.font=`${W<420?11:12}px ${css("--font-body")}`;c.fillStyle=css("--color-ink-2");
+  c.textAlign="center";c.textBaseline="bottom";c.fillText("VAF(Normal)",ml+pw/2,H-2);
+  c.save();c.translate(11,mt+ph/2);c.rotate(-Math.PI/2);c.textBaseline="middle";c.fillText("VAF(Tumor)",0,0);c.restore();
+  /* diagonal */
+  c.strokeStyle=css("--color-diag");c.setLineDash([4,4]);c.beginPath();c.moveTo(X(0),Y(0));c.lineTo(X(1),Y(1));c.stroke();c.setLineDash([]);
+  const sz=W<420?1.8:2.2;
+  if(opt.ghost&&ghost){c.fillStyle=css("--color-ghost");c.globalAlpha=0.55;for(let i=0;i<ghost.x.length;i++)c.fillRect(X(ghost.x[i])-sz/2,Y(ghost.y[i])-sz/2,sz,sz)}
+  c.globalAlpha=0.55;c.fillStyle=css("--color-dot");
+  for(let i=0;i<d.x.length;i++)c.fillRect(X(d.x[i])-sz/2,Y(d.y[i])-sz/2,sz,sz);
+  if(d.sx){c.fillStyle=opt.som?css("--color-som"):css("--color-dot");if(opt.som)c.globalAlpha=0.85;for(let i=0;i<d.sx.length;i++)c.fillRect(X(d.sx[i])-sz/2,Y(d.sy[i])-sz/2,sz,sz)}
+  c.globalAlpha=1;
+  if(opt.cen){c.strokeStyle=css("--color-ink");c.lineWidth=1.2;for(const [a,b] of centersOf(d.xt,d.yt)){c.beginPath();c.arc(X(a),Y(b),W<420?4:5,0,Math.PI*2);c.stroke()}}
+}
+
+/* ---------- 画面 ---------- */
+const $=id=>document.getElementById(id);
+function fmt(v,u,step=1){const s=step<1?v.toFixed(1).replace(/\.0$/,""):String(Math.round(v));return u?`${s}${u==="%"||u==="×"?"":" "}${u}`:s}
+function paramHTML(key,sc){
+  const d=PDEF[key],label=(sc&&sc.labels&&sc.labels[key])||d.label;
+  if(d.type==="select"){
+    return `<div class="param"><label class="row" for="p_${key}"><span>${label}</span></label><select id="p_${key}" data-k="${key}">${d.opts.map(([v,t])=>`<option value="${v}"${P[key]===v?" selected":""}>${t}</option>`).join("")}</select></div>`;
+  }
+  const max=(sc&&sc.max&&sc.max[key])??d.max, step=max<=10?0.1:d.step;
+  let extra="";
+  if(key==="c"&&sc&&sc.ng){
+    extra=`<div class="help" id="ngline"></div><details class="ng"><summary>DNA の量（ng）で指定する</summary><div class="ngrow"><label>本人 <input type="number" id="ngA" min="0" step="1" value="50"> ng</label><label>混入 <input type="number" id="ngB" min="0" step="0.1" value="${(50*P.c/Math.max(0.01,100-P.c)).toFixed(1)}"> ng</label></div></details>`;
+  }
+  return `<div class="param"><label class="row" for="p_${key}"><span>${label}</span><span class="val" id="v_${key}">${fmt(+P[key],d.unit,step)}</span></label><input type="range" id="p_${key}" data-k="${key}" min="${d.min}" max="${max}" step="${step}" value="${P[key]}">${d.help?`<div class="help">${d.help}</div>`:""}${extra}</div>`;
+}
+function renderParams(){
+  const sp=cur.params;
+  $("sparams").innerHTML=sp.length?sp.map(k=>paramHTML(k,cur)).join(""):`<p class="help" style="margin:0;font-size:var(--text-xs);color:var(--color-mute)">この状況には固有の設定がありません。</p>`;
+  $("gparams").innerHTML=GLOBAL.map(k=>paramHTML(k,null)).join("");
+  document.querySelectorAll("[data-k]").forEach(el=>{
+    el.addEventListener("input",()=>{
+      const k=el.dataset.k;P[k]=PDEF[k].type==="select"?el.value:+el.value;
+      const v=$("v_"+k);if(v)v.textContent=fmt(+P[k],PDEF[k].unit,+el.step);
+      if(k==="c")syncNg(true);
+      schedule();
+    });
+  });
+  if($("ngA")){$("ngA").addEventListener("input",ngToC);$("ngB").addEventListener("input",ngToC);syncNg(false)}
+}
+function syncNg(updateB){
+  const line=$("ngline");if(!line)return;
+  const A=Math.max(0,+($("ngA")?.value??50));
+  if(P.c>=100){line.textContent="検体の DNA はすべて混入したものです（本人の DNA 0 ng）。";if(updateB&&$("ngA"))$("ngA").value=0;return}
+  if(A<=0){line.textContent="本人の DNA の量を入れてください。";return}
+  const B=A*P.c/(100-P.c);
+  line.textContent=`本人の DNA ${A} ng に対して、混入した DNA が約 ${B<10?B.toFixed(1):Math.round(B)} ng。`;
+  if(updateB&&$("ngB"))$("ngB").value=B.toFixed(1);
+}
+function ngToC(){
+  const A=Math.max(0,+$("ngA").value),B=Math.max(0,+$("ngB").value);
+  if(A+B<=0){$("ngline").textContent="両方 0 ng では割合を計算できません。";return}
+  const max=(cur.max&&cur.max.c)??100;
+  P.c=Math.min(max,Math.round(B/(A+B)*1000)/10);
+  $("p_c").value=P.c;$("v_c").textContent=fmt(P.c,"%",0.1);syncNg(false);schedule();
+}
+function renderExplain(){
+  $("explain").innerHTML=`<h3>読み方</h3><dl><dt>図の形</dt><dd>${cur.shape}</dd><dt>見分け方</dt><dd>${cur.tell}</dd><dt>考えられる原因</dt><dd>${cur.cause}</dd><dt>TMB への影響</dt><dd>${cur.tmb}</dd></dl>`;
+}
+function renderList(){
+  const term=$("q").value.trim();let shown=0;
+  $("groups").innerHTML=CATS.map(([id,label])=>{
+    const items=S.filter(s=>s.cat===id&&(!term||(s.name+s.shape+s.cause).includes(term)));
+    shown+=items.length;if(!items.length)return"";
+    return `<h2>${label}</h2>`+items.map(s=>`<button data-id="${s.id}" aria-pressed="${s===cur}"><span class="no">${String(s.no).padStart(2,"0")}</span><span>${s.name}</span></button>`).join("");
+  }).join("")||`<p style="padding:0 var(--space-md);font-size:var(--text-sm);color:var(--color-mute)">見つかりません。</p>`;
+  $("count").textContent=term?`${shown} / ${S.length} 件`:`全 ${S.length} 件`;
+  $("groups").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>select(b.dataset.id)));
+}
+function renderMobile(){
+  $("msel").innerHTML=CATS.map(([id,label])=>`<optgroup label="${label}">${S.filter(s=>s.cat===id).map(s=>`<option value="${s.id}"${s===cur?" selected":""}>${String(s.no).padStart(2,"0")}  ${s.name}</option>`).join("")}</optgroup>`).join("");
+}
+function select(id,keepScroll){
+  cur=S.find(s=>s.id===id)||S[0];
+  P={...BASEDEF,...cur.def};
+  $("title").textContent=cur.name;
+  $("cat").textContent=`${String(cur.no).padStart(2,"0")} ・ ${CATS.find(c=>c[0]===cur.cat)[1]}`;
+  $("lgS").hidden=!cur.som;$("tSom").parentElement.hidden=!cur.som;
+  renderParams();renderExplain();renderList();$("msel").value=cur.id;
+  try{history.replaceState(null,"","#"+cur.id)}catch(e){}
+  run();
+}
+let pend=0;
+function schedule(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;run()})}
+function run(){
+  last=simulate(cur,P,seed);
+  const gk=[P.pur,P.depth,P.n,seed].join("|");
+  if(opt.ghost&&ghostKey!==gk){ghost=simulate(S[0],{...BASEDEF,pur:P.pur,depth:P.depth,n:P.n},seed);ghostKey=gk}
+  draw();renderRead();
+}
+let baseM=null,baseKey="";
+function renderRead(){
+  const m=metrics(last);
+  const bk=[P.pur,P.depth,P.n,seed].join("|");
+  if(baseKey!==bk){baseM=metrics(simulate(S[0],{...BASEDEF,pur:P.pur,depth:P.depth,n:P.n},seed));baseKey=bk;
+}
+  const f=v=>isNaN(v)?"—":v.toFixed(2);
+  const cells=[
+    ["x=0 の列の上側（95% 点）",f(m.top0),f(baseM.top0),m.top0-baseM.top0>0.04],
+    ["x=1 の列の下側（5% 点）",f(m.bot1),f(baseM.bot1),baseM.bot1-m.bot1>0.04],
+    ["y=0 の行の右側（95% 点）",f(m.right0),f(baseM.right0),m.right0-baseM.right0>0.04],
+    ["反対のホモ",isNaN(m.opp)?"—":m.opp.toFixed(1)+"%",baseM.opp.toFixed(1)+"%",m.opp-baseM.opp>0.5],
+  ];
+  $("read").innerHTML=cells.map(([l,v,b,up])=>`<div><span>${l}</span><b class="${up?"up":""}">${v}</b><em>基準 ${b}</em></div>`).join("");
+}
+
+/* ---------- 操作 ---------- */
+$("q").addEventListener("input",renderList);
+$("msel").addEventListener("change",e=>select(e.target.value));
+$("tCen").addEventListener("change",e=>{opt.cen=e.target.checked;draw()});
+$("tGhost").addEventListener("change",e=>{opt.ghost=e.target.checked;$("lgG").hidden=!opt.ghost;run()});
+$("tSom").addEventListener("change",e=>{opt.som=e.target.checked;draw()});
+$("bSeed").addEventListener("click",()=>{seed=(seed*48271+1)%2147483647;run()});
+$("bReset").addEventListener("click",()=>select(cur.id));
+$("bPng").addEventListener("click",()=>{const a=document.createElement("a");a.download=`SNP分布_${String(cur.no).padStart(2,"0")}_${cur.id}.png`;a.href=cv.toDataURL("image/png");a.click()});
+document.addEventListener("keydown",e=>{
+  if(e.target.closest("input,select,textarea"))return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){const i=S.indexOf(cur)+(e.key==="ArrowDown"?1:-1);if(S[i]){e.preventDefault();select(S[i].id);document.querySelector(`.groups button[data-id="${S[i].id}"]`)?.scrollIntoView({block:"nearest"})}}
+});
+let rt=0;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(draw,80)});
+renderMobile();
+select((location.hash||"").slice(1)||"base");
+</script>
+</body>
+</html>
